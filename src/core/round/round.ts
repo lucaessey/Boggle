@@ -6,9 +6,11 @@
  * real board. All comparisons are case-insensitive; the found set is expected to
  * hold lowercase words.
  */
+import { containsProfanity } from '../profanity'
 
 export type SubmissionOutcome =
   | 'too-short'
+  | 'not-allowed'
   | 'not-a-word'
   | 'not-on-board'
   | 'already-found'
@@ -25,7 +27,7 @@ export interface SubmissionDeps {
 
 /**
  * Determine the outcome of submitting `word`, checked in priority order:
- * too short -> not a real word -> not present on this board -> already found ->
+ * too short -> not allowed -> not a real word -> not present on this board -> already found ->
  * accepted.
  */
 export function classifySubmission(
@@ -35,6 +37,7 @@ export function classifySubmission(
 ): SubmissionOutcome {
   const normalized = word.toLowerCase()
   if (normalized.length < deps.minWordLength) return 'too-short'
+  if (containsProfanity(normalized)) return 'not-allowed'
   if (!deps.isValid(normalized)) return 'not-a-word'
   if (!deps.isOnBoard(normalized)) return 'not-on-board'
   if (found.has(normalized)) return 'already-found'

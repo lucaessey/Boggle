@@ -14,7 +14,7 @@ import { useGamePlay } from './useGamePlay'
 import './Round.css'
 import './Peaceful.css'
 
-const REJECT_OUTCOMES = new Set(['too-short', 'not-a-word', 'not-on-board'])
+const REJECT_OUTCOMES = new Set(['too-short', 'not-allowed', 'not-a-word', 'not-on-board'])
 
 type Phase = 'countdown' | 'loading' | 'playing' | 'over' | 'won'
 

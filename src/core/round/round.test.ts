@@ -21,6 +21,12 @@ describe('classifySubmission', () => {
     expect(classifySubmission('zzz', new Set(), deps)).toBe('not-a-word')
   })
 
+  it('rejects offensive words even when the dictionary and board accept them', () => {
+    const permissive = { ...deps, isValid: () => true, isOnBoard: () => true }
+    expect(classifySubmission('SHIT', new Set(), permissive)).toBe('not-allowed')
+    expect(classifySubmission('f.u.c.k', new Set(), permissive)).toBe('not-allowed')
+  })
+
   it('reports not-on-board for a valid word not reachable on the board', () => {
     // "zebra" is a real word but not traceable on this board.
     expect(classifySubmission('zebra', new Set(), deps)).toBe('not-on-board')

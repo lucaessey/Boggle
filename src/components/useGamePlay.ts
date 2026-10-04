@@ -58,6 +58,8 @@ export function useGamePlay(board: Board, options: GamePlayOptions = {}) {
           : `Too short (min ${minWordLength} letters)`
       case 'not-a-word':
         return `${word} isn't a word`
+      case 'not-allowed':
+        return 'That word is not allowed'
       case 'not-on-board':
         return `${word} isn't on the board`
       case 'already-found':

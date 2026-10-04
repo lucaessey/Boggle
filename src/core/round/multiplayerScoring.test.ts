@@ -11,6 +11,18 @@ function totalFor(scores: ReturnType<typeof computeMultiplayerScores>, uid: stri
 }
 
 describe('computeMultiplayerScores', () => {
+  it('drops offensive words and hides unsafe names from older clients', () => {
+    const scores = computeMultiplayerScores([
+      { uid: 'a', name: 'sh1t', words: ['cat', 'fuck', 'SHIT'] },
+      { uid: 'b', name: 'Wordsmith', words: ['cat', 'grape'] },
+    ], base)
+    expect(scores.find((s) => s.uid === 'a')).toEqual({
+      uid: 'a', name: 'Player', total: 10,
+      words: [{ word: 'cat', points: 10, bonus: false }],
+    })
+    expect(totalFor(scores, 'b')).toBe(30)
+  })
+
   it('doubles a word found by exactly one player', () => {
     const scores = computeMultiplayerScores([p('a', ['cat']), p('b', ['dog'])], base)
     expect(totalFor(scores, 'a')).toBe(20) // cat unique -> 2x

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { validateName } from '../../core/leaderboard/profanity'
 import {
   createRoom,
   ensureAuth,
@@ -70,6 +71,9 @@ export function MultiplayerApp({ onExit }: { onExit: () => void }) {
   }
 
   async function handleCreate(name: string) {
+    const check = validateName(name)
+    if (!check.ok) { setMenuError(check.message); return }
+    name = check.name
     saveName(name)
     setBusy(true)
     setMenuError(null)
@@ -86,6 +90,9 @@ export function MultiplayerApp({ onExit }: { onExit: () => void }) {
   }
 
   async function handleJoin(name: string, joinCode: string) {
+    const check = validateName(name)
+    if (!check.ok) { setMenuError(check.message); return }
+    name = check.name
     saveName(name)
     setBusy(true)
     setMenuError(null)

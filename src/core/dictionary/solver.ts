@@ -6,6 +6,7 @@
  * contributes both letters ("qu") to the word and to the prefix walk.
  */
 import balance from '../../balance.json'
+import { containsProfanity } from '../profanity'
 import { neighbours } from '../board/board'
 import type { Board } from '../board/types'
 import { getTrie } from './dictionary'
@@ -37,7 +38,7 @@ export function solveBoard(board: Board): SolveResult {
     visited[index] = true
     path.push(index)
 
-    if (nextWord.length >= MIN_LEN && next.isWord && !results.has(nextWord)) {
+    if (nextWord.length >= MIN_LEN && next.isWord && !results.has(nextWord) && !containsProfanity(nextWord)) {
       results.set(nextWord, [...path])
     }
 

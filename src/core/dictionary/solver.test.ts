@@ -5,6 +5,7 @@ import { generateBoard } from '../board/generate'
 import type { Board, Cell } from '../board/types'
 import { isValidWord } from './dictionary'
 import { hasPath, solveBoard } from './solver'
+import { findWordsOfMinLength } from './findWords'
 
 const SIZE = 4
 
@@ -121,6 +122,23 @@ describe('hasPath', () => {
 })
 
 describe('solveBoard — only returns real words', () => {
+  it('excludes offensive words from full solves, quality checks, and totals', () => {
+    const board = makeBoard([
+      'S', 'H', 'I', 'T',
+      'C', 'A', 'T', 'S',
+      'G', 'R', 'A', 'P',
+      'D', 'O', 'G', 'E',
+    ])
+    expect(hasPath(board, 'shit')).not.toBeNull()
+    const full = solveBoard(board)
+    const quality = findWordsOfMinLength(board, 3, Number.MAX_SAFE_INTEGER)
+    expect(full.has('shit')).toBe(false)
+    expect(quality.words).not.toContain('shit')
+    expect(full.has('cat')).toBe(true)
+    expect(quality.words).toContain('cat')
+    expect(new Set(quality.words)).toEqual(new Set(full.keys()))
+  })
+
   it('every returned word is accepted by isValidWord (across random boards)', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const board = generateBoard(4, seed)

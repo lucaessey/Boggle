@@ -18,7 +18,7 @@ import { MultiplayerResults } from './MultiplayerResults'
 
 const COUNTDOWN = balance.countdownSeconds
 const GRACE_MS = 15000
-const REJECT = new Set(['too-short', 'not-a-word', 'not-on-board'])
+const REJECT = new Set(['too-short', 'not-allowed', 'not-a-word', 'not-on-board'])
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60)

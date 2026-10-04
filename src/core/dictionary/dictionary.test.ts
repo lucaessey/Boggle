@@ -14,6 +14,16 @@ describe('isValidWord', () => {
     expect(isValidWord('qwxz')).toBe(false)
   })
 
+  it('rejects offensive dictionary words without blocking harmless substrings', () => {
+    for (const word of ['fuck', 'shits', 'bitch', 'asshole', 'nazi']) {
+      expect(isValidWord(word)).toBe(false)
+      expect(isValidWord(word.toUpperCase())).toBe(false)
+    }
+    for (const word of ['grape', 'grapes', 'cockpit', 'hello', 'shell', 'classic']) {
+      expect(isValidWord(word)).toBe(true)
+    }
+  })
+
   it('rejects words shorter than minWordLength (3)', () => {
     expect(isValidWord('at')).toBe(false)
     expect(isValidWord('a')).toBe(false)

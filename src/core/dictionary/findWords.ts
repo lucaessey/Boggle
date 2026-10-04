@@ -8,6 +8,7 @@
  */
 import { neighbours } from '../board/board'
 import type { Board } from '../board/types'
+import { containsProfanity } from '../profanity'
 import { getTrie } from './dictionary'
 import type { TrieNode } from './trie'
 
@@ -38,7 +39,7 @@ export function findWordsOfMinLength(
     const nextWord = word + faces[index]
     visited[index] = true
 
-    if (nextWord.length >= minLength && next.isWord && !found.has(nextWord)) {
+    if (nextWord.length >= minLength && next.isWord && !found.has(nextWord) && !containsProfanity(nextWord)) {
       found.add(nextWord)
       if (found.size >= count) {
         visited[index] = false

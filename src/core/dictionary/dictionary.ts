@@ -5,6 +5,7 @@
  * compiled into a trie lazily on first use, then cached for the process.
  */
 import balance from '../../balance.json'
+import { containsProfanity } from '../profanity'
 import enableText from './enable.txt?raw'
 import { Trie } from './trie'
 
@@ -27,9 +28,9 @@ export function getTrie(): Trie {
   return trie
 }
 
-/** Fast, case-insensitive lookup: is `word` a valid dictionary word? */
+/** Case-insensitive lookup: is `word` an allowed dictionary word? */
 export function isValidWord(word: string): boolean {
   const w = word.toLowerCase()
   if (w.length < MIN_LEN || w.length > MAX_LEN) return false
-  return getTrie().has(w)
+  return getTrie().has(w) && !containsProfanity(w)
 }

@@ -23,7 +23,7 @@ function longestFound(found: FoundWord[]): string {
   )
 }
 
-const REJECT_OUTCOMES = new Set(['too-short', 'not-a-word', 'not-on-board'])
+const REJECT_OUTCOMES = new Set(['too-short', 'not-allowed', 'not-a-word', 'not-on-board'])
 
 type Status = 'countdown' | 'running' | 'over'
 

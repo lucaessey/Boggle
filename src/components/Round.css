@@ -122,7 +122,8 @@
   color: #e0a83a;
 }
 
-.feedback.not-a-word {
+.feedback.not-a-word,
+.feedback.not-allowed {
   color: #ff5a5a;
 }
 

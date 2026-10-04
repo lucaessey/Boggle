@@ -3,6 +3,7 @@ import balance from '../balance.json'
 import { neighbours } from '../core/board/board'
 import type { Board } from '../core/board/types'
 import { hasPath } from '../core/dictionary/solver'
+import { containsProfanity } from '../core/profanity'
 import { extendPathThroughSegment, hitTest, pathWord, type Point } from '../core/path/path'
 import { hapticSelect } from './haptics'
 import './BoardTrace.css'
@@ -340,6 +341,7 @@ export function BoardTrace({
         ? input.typed.toUpperCase()
         : ''
   const noPath = input.mode === 'type' && input.typed.length > 0 && input.path === null
+  const displayedWord = containsProfanity(currentWord) ? 'Not allowed' : currentWord
   const selectedSet = new Set(highlightPath)
 
   const linePoints =
@@ -351,7 +353,7 @@ export function BoardTrace({
     <div className="board-trace">
       {!hideChrome && (
         <p className={`current-word${noPath ? ' no-path' : ''}`}>
-          {revealed ? currentWord || ' ' : ' '}
+          {revealed ? displayedWord || ' ' : ' '}
         </p>
       )}
 

@@ -40,6 +40,22 @@ check its results to exercise the cached dictionary and solver worker. To test
 updates, keep a preview tab open, change and rebuild the app, then reopen it in
 another tab to trigger the update check. Updates should wait for your choice.
 
+## Word and name filtering
+
+Player names and game submissions share a local English profanity filter,
+including common number substitutions, repeated letters, Unicode disguises,
+and separated letters. Blocked game words earn no points and are excluded from
+solver reveals, board-quality checks, and Peaceful goals. Multiplayer and
+leaderboard writes validate names again before sending; existing unsafe names
+are displayed as “Player”, and offensive multiplayer results are ignored.
+
+The filter works offline. Its policy lives in `src/core/profanity.ts` and uses
+the `obscenity` English preset plus game-specific additions and exceptions.
+Filtering is heuristic, not a guarantee against every language or evasion.
+These checks run in the app; a modified client can bypass write validation,
+so authoritative rejection of direct database writes would also need backend
+validation. No Firebase rules are changed by this feature.
+
 ## Balance file
 
 `src/balance.json` is the single source of truth for all tunable constants.

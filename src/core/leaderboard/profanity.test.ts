@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_NAME_LENGTH, validateName } from './profanity'
+import { MAX_NAME_LENGTH, safePlayerName, validateName } from './profanity'
 
 describe('validateName', () => {
   it('accepts a normal name and trims surrounding whitespace', () => {
@@ -25,5 +25,13 @@ describe('validateName', () => {
   it('accepts innocuous names', () => {
     expect(validateName('Wordsmith').ok).toBe(true)
     expect(validateName('Ace 123').ok).toBe(true)
+  })
+
+  it('rejects disguised profanity and hides older unsafe names', () => {
+    for (const name of ['sh1t', 'f.u.c.k', 'b!tch', 'ｆｕｃｋ', 'f\u200buck']) {
+      expect(validateName(name).ok).toBe(false)
+      expect(safePlayerName(name)).toBe('Player')
+    }
+    expect(safePlayerName('  Wordsmith  ')).toBe('Wordsmith')
   })
 })

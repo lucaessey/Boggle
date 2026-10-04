@@ -2,6 +2,8 @@
  * Multiplayer room operations over Firebase. All Firebase access lives in the
  * net/ module; the SDK bootstrap and anonymous auth are shared via ./firebase.
  */
+import { safePlayerName, validateName } from '../core/leaderboard/profanity'
+import { containsProfanity } from '../core/profanity'
 import { type Fb, fb } from './firebase'
 import { allocateRoomCode } from './roomCode'
 import { joinability, type JoinResult, type RoomSettings, type RoomState } from './roomTypes'
@@ -20,6 +22,9 @@ async function setupDisconnect(fbi: Fb, code: string, isHost: boolean) {
 
 /** Create a room, become its host, and return the (collision-free) code. */
 export async function createRoom(name: string, settings: RoomSettings): Promise<string> {
+  const check = validateName(name)
+  if (!check.ok) throw new Error(check.message)
+  name = check.name
   const fbi = await fb()
   const { db, uid, rt } = fbi
   const code = await allocateRoomCode(async (c) => {
@@ -39,6 +44,9 @@ export async function createRoom(name: string, settings: RoomSettings): Promise<
 
 /** Join an existing room. Returns 'ok' or a distinct rejection reason. */
 export async function joinRoom(code: string, name: string): Promise<JoinResult> {
+  const check = validateName(name)
+  if (!check.ok) throw new Error(check.message)
+  name = check.name
   const fbi = await fb()
   const { db, uid, rt } = fbi
   const snap = await rt.get(rt.ref(db, `rooms/${code}`))
@@ -60,7 +68,16 @@ export function subscribeRoom(code: string, cb: (room: RoomState | null) => void
   let cancelled = false
   fb().then(({ db, rt }) => {
     if (cancelled) return
-    off = rt.onValue(rt.ref(db, `rooms/${code}`), (snap) => cb(snap.val()))
+    off = rt.onValue(rt.ref(db, `rooms/${code}`), (snap) => {
+      const room = snap.val() as RoomState | null
+      if (!room) { cb(null); return }
+      cb({
+        ...room,
+        players: Object.fromEntries(Object.entries(room.players ?? {}).map(([id, player]) => [
+          id, { ...player, name: safePlayerName(player.name) },
+        ])),
+      })
+    })
   })
   return () => {
     cancelled = true
@@ -106,6 +123,7 @@ export async function setStatus(code: string, status: RoomState['status']): Prom
 
 /** Each client writes its full word list and raw score at round end. */
 export async function submitResults(code: string, words: string[], score: number): Promise<void> {
+  if (words.some(containsProfanity)) throw new Error('A submitted word is not allowed.')
   const { db, uid, rt } = await fb()
   await rt.set(rt.ref(db, `rooms/${code}/results/${uid}`), {
     words,

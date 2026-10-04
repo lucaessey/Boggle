@@ -13,6 +13,7 @@ import {
   type StoredBest,
 } from '../core/leaderboard/leaderboard'
 import { fb } from './firebase'
+import { safePlayerName, validateName } from '../core/leaderboard/profanity'
 
 /**
  * Offer a solo timed round to one board. Reads the player's stored bests, and
@@ -25,6 +26,9 @@ export async function submitLeaderboardScore(
   name: string,
   round: { score: number; words: number },
 ): Promise<'written' | 'unchanged'> {
+  const check = validateName(name)
+  if (!check.ok) throw new Error(check.message)
+  name = check.name
   const { db, uid, rt } = await fb()
   const path = `leaderboards/${boardKey(size, seconds)}/${uid}`
   const snap = await rt.get(rt.ref(db, path))
@@ -56,7 +60,7 @@ export async function fetchLeaderboard(
     const v = child.val() ?? {}
     entries.push({
       uid: child.key as string,
-      name: String(v.name ?? '—'),
+      name: safePlayerName(String(v.name ?? '')),
       score: Number(v.score ?? 0),
       words: Number(v.words ?? 0),
       updatedAt: Number(v.updatedAt ?? 0),

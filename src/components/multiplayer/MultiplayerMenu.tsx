@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_NAME_LENGTH, validateName } from '../../core/leaderboard/profanity'
 import { ROOM_CODE_LENGTH } from '../../net/roomCode'
 
 interface MultiplayerMenuProps {
@@ -24,8 +25,9 @@ export function MultiplayerMenu({
   const [mode, setMode] = useState<'choose' | 'join'>('choose')
   const [code, setCode] = useState('')
 
-  const trimmed = name.trim()
-  const nameOk = trimmed.length > 0
+  const nameCheck = validateName(name)
+  const nameOk = nameCheck.ok
+  const nameError = name.trim() && !nameCheck.ok ? nameCheck.message : null
 
   return (
     <div className="mp">
@@ -37,11 +39,14 @@ export function MultiplayerMenu({
         <input
           type="text"
           value={name}
-          maxLength={12}
+          maxLength={MAX_NAME_LENGTH}
+          aria-invalid={Boolean(nameError)}
+          aria-describedby={nameError ? 'nickname-error' : undefined}
           placeholder="Your name"
           onChange={(e) => setName(e.target.value)}
         />
       </label>
+      {nameError && <p id="nickname-error" className="mp-error" role="alert">{nameError}</p>}
 
       {mode === 'choose' ? (
         <div className="mp-actions">
@@ -49,7 +54,7 @@ export function MultiplayerMenu({
             type="button"
             className="primary"
             disabled={!nameOk || busy}
-            onClick={() => onCreate(trimmed)}
+            onClick={() => { if (nameCheck.ok) onCreate(nameCheck.name) }}
           >
             Create room
           </button>
@@ -78,7 +83,7 @@ export function MultiplayerMenu({
               type="button"
               className="primary"
               disabled={!nameOk || code.length !== ROOM_CODE_LENGTH || busy}
-              onClick={() => onJoin(trimmed, code)}
+              onClick={() => { if (nameCheck.ok) onJoin(nameCheck.name, code) }}
             >
               Join
             </button>

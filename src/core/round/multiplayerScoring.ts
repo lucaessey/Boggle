@@ -6,6 +6,8 @@
  * - A word found by exactly ONE player is worth DOUBLE its base for that player.
  * - A word found by two or more players scores its normal base for each of them.
  */
+import { safePlayerName } from '../leaderboard/profanity'
+import { containsProfanity } from '../profanity'
 
 export interface PlayerResult {
   uid: string
@@ -36,15 +38,21 @@ export function computeMultiplayerScores(
   results: PlayerResult[],
   basePoints: (word: string) => number,
 ): PlayerScore[] {
+  // Results may come from an older client: never score or display blocked words.
+  const allowedResults = results.map((player) => ({
+    ...player,
+    name: safePlayerName(player.name),
+    words: player.words.filter((word) => !containsProfanity(word)),
+  }))
   // How many players found each word.
   const owners = new Map<string, number>()
-  for (const player of results) {
+  for (const player of allowedResults) {
     for (const word of new Set(player.words.map((w) => w.toLowerCase()))) {
       owners.set(word, (owners.get(word) ?? 0) + 1)
     }
   }
 
-  const scores: PlayerScore[] = results.map((player) => {
+  const scores: PlayerScore[] = allowedResults.map((player) => {
     const seen = new Set<string>()
     const words: ScoredWord[] = []
     let total = 0
