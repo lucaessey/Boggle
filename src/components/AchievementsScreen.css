@@ -149,3 +149,50 @@
 .ach-install:empty {
   display: none;
 }
+
+.ach-encouragement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.1);
+  cursor: pointer;
+}
+
+.ach-encouragement input {
+  appearance: none;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.6rem;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border, #2e303a);
+  border-radius: 999px;
+  background: #6b7280;
+  cursor: pointer;
+}
+
+.ach-encouragement input::before {
+  content: '';
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ach-encouragement input:checked {
+  background: #166534;
+}
+
+.ach-encouragement input:checked::before {
+  transform: translateX(1.15rem);
+}
+
+.ach-encouragement input:focus-visible {
+  outline: 3px solid var(--accent, #16a34a);
+  outline-offset: 3px;
+}

@@ -9,6 +9,24 @@ const LENGTH_KEY = 'boggle.length'
 const GOAL_KEY = 'boggle.peacefulGoal'
 const NICKNAME_KEY = 'boggle.nickname'
 const GAME_MODE_KEY = 'boggle.gameMode'
+const ENCOURAGEMENT_KEY = 'boggle.encouragement'
+
+/** Word encouragement is on unless the player has explicitly turned it off. */
+export function loadEncouragementEnabled(): boolean {
+  try {
+    return localStorage.getItem(ENCOURAGEMENT_KEY) !== 'false'
+  } catch {
+    return true
+  }
+}
+
+export function saveEncouragementEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(ENCOURAGEMENT_KEY, String(enabled))
+  } catch {
+    // ignore: persistence is best-effort
+  }
+}
 
 /** Last-used game mode, defaulting to Normal when unset or invalid. */
 export function loadGameMode(): GameModeId {

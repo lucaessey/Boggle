@@ -21,7 +21,7 @@ function formatDate(iso: string): string {
 }
 
 export function AchievementsScreen({ onBack, installControl }: { onBack: () => void; installControl: ReactNode }) {
-  const { stats, reset } = useAchievements()
+  const { stats, reset, encouragementEnabled, setEncouragementEnabled } = useAchievements()
   const { unlocked, totalAcceptedWords } = stats.lifetime
   const unlockedCount = Object.keys(unlocked).length
   const [confirming, setConfirming] = useState(false)
@@ -110,6 +110,20 @@ export function AchievementsScreen({ onBack, installControl }: { onBack: () => v
         ))}
       </section>
       <footer className="ach-install">{installControl}</footer>
+      <label className="ach-encouragement">
+        <span className="ach-text">
+          <span id="encouragement-label" className="ach-name">Encouragement popups</span>
+          <span id="encouragement-description" className="ach-desc">A quick cheer for each new word.</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-labelledby="encouragement-label"
+          aria-describedby="encouragement-description"
+          checked={encouragementEnabled}
+          onChange={(event) => setEncouragementEnabled(event.target.checked)}
+        />
+      </label>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import balance from '../balance.json'
 import type { GameModeId } from '../core/round/modes'
 import {
   considerHighScore,
@@ -13,11 +14,15 @@ import {
   type Stats,
 } from '../core/stats/stats'
 import { clearStats, loadLifetime, saveLifetime } from './statsStore'
+import { Encouragement, type EncouragementMessage } from './Encouragement'
+import { loadEncouragementEnabled, saveEncouragementEnabled } from './prefs'
 import { Toast, type ToastItem } from './Toast'
 import './Toast.css'
 
 interface AchievementsApi {
   stats: Stats
+  encouragementEnabled: boolean
+  setEncouragementEnabled: (enabled: boolean) => void
   startRound: (at: number) => void
   record: (event: AchievementEvent) => void
   reset: () => void
@@ -49,6 +54,15 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
   const [stats, setStats] = useState<Stats>(() => ({ ...initialStats(), lifetime: loadLifetime() }))
   const statsRef = useRef(stats)
   const [queue, setQueue] = useState<ToastItem[]>([])
+  const [encouragement, setEncouragement] = useState<EncouragementMessage | null>(null)
+  const encouragementId = useRef(0)
+  const [encouragementEnabled, setEncouragementPreference] = useState(loadEncouragementEnabled)
+
+  const setEncouragementEnabled = useCallback((enabled: boolean) => {
+    setEncouragementPreference(enabled)
+    saveEncouragementEnabled(enabled)
+    if (!enabled) setEncouragement(null)
+  }, [])
 
   const apply = useCallback((next: Stats) => {
     statsRef.current = next
@@ -57,7 +71,10 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
   }, [])
 
   const startRound = useCallback(
-    (at: number) => apply(startRoundFn(statsRef.current, at)),
+    (at: number) => {
+      setEncouragement(null)
+      apply(startRoundFn(statsRef.current, at))
+    },
     [apply],
   )
 
@@ -65,11 +82,18 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
     (event: AchievementEvent) => {
       const result = evaluate(statsRef.current, event)
       apply(result.stats)
+      // Every round mode records accepted events only for new, valid words.
+      // Replace the current popup on a rapid find instead of building a queue.
+      if (event.type === 'accepted' && encouragementEnabled) {
+        const id = ++encouragementId.current
+        const phrases = balance.encouragement.phrases
+        setEncouragement({ id, text: phrases[(id - 1) % phrases.length] })
+      }
       if (result.unlocked.length > 0) {
         setQueue((q) => [...q, ...result.unlocked.map((id): ToastItem => ({ kind: 'achievement', id }))])
       }
     },
-    [apply],
+    [apply, encouragementEnabled],
   )
 
   const recordHighScore = useCallback(
@@ -90,6 +114,7 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
     statsRef.current = fresh
     setStats(fresh)
     setQueue([])
+    setEncouragement(null)
     clearStats()
   }, [])
 
@@ -106,11 +131,18 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
     return () => clearTimeout(id)
   }, [queue])
 
+  useEffect(() => {
+    if (!encouragement) return
+    const id = setTimeout(() => setEncouragement(null), balance.encouragement.durationMs)
+    return () => clearTimeout(id)
+  }, [encouragement])
+
   return (
     <Ctx.Provider
-      value={{ stats, startRound, record, reset, recordHighScore, resetHighScores }}
+      value={{ stats, encouragementEnabled, setEncouragementEnabled, startRound, record, reset, recordHighScore, resetHighScores }}
     >
       {children}
+      <Encouragement message={encouragement} />
       {queue.length > 0 && <Toast item={queue[0]} />}
     </Ctx.Provider>
   )
