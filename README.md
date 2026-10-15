@@ -34,6 +34,14 @@ with `vite-plugin-pwa`. New versions wait for **Update & reload** on the menu,
 or for all old app windows to close; the app does not automatically reload an
 active round. Service workers are disabled in the development server.
 
+Each new valid word gets a brief popup and a spoken cheer. The **Encouragement**
+switch at the bottom of Achievements turns both off and remembers the choice.
+Speech uses the device's available English voices, preferring installed voices
+for offline play. Voice quality and availability depend on the browser/device;
+the popups and game still work if speech is unavailable. Rapid finds replace the
+previous cheer, and speech stops when the app is hidden. The popup lasts one
+second; the short spoken phrase can finish naturally.
+
 To verify changes, build and preview, visit `/Boggle/`, wait for the offline-ready
 message, then switch the browser offline and reload. Start a solo round and
 check its results to exercise the cached dictionary and solver worker. To test

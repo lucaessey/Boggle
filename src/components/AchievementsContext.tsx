@@ -16,6 +16,7 @@ import {
 import { clearStats, loadLifetime, saveLifetime } from './statsStore'
 import { Encouragement, type EncouragementMessage } from './Encouragement'
 import { loadEncouragementEnabled, saveEncouragementEnabled } from './prefs'
+import { useEncouragementVoice } from './useEncouragementVoice'
 import { Toast, type ToastItem } from './Toast'
 import './Toast.css'
 
@@ -57,12 +58,16 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
   const [encouragement, setEncouragement] = useState<EncouragementMessage | null>(null)
   const encouragementId = useRef(0)
   const [encouragementEnabled, setEncouragementPreference] = useState(loadEncouragementEnabled)
+  const { speak, stop: stopVoice } = useEncouragementVoice()
 
   const setEncouragementEnabled = useCallback((enabled: boolean) => {
     setEncouragementPreference(enabled)
     saveEncouragementEnabled(enabled)
-    if (!enabled) setEncouragement(null)
-  }, [])
+    if (!enabled) {
+      setEncouragement(null)
+      stopVoice()
+    }
+  }, [stopVoice])
 
   const apply = useCallback((next: Stats) => {
     statsRef.current = next
@@ -73,9 +78,10 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
   const startRound = useCallback(
     (at: number) => {
       setEncouragement(null)
+      stopVoice()
       apply(startRoundFn(statsRef.current, at))
     },
-    [apply],
+    [apply, stopVoice],
   )
 
   const record = useCallback(
@@ -87,13 +93,15 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
       if (event.type === 'accepted' && encouragementEnabled) {
         const id = ++encouragementId.current
         const phrases = balance.encouragement.phrases
-        setEncouragement({ id, text: phrases[(id - 1) % phrases.length] })
+        const text = phrases[(id - 1) % phrases.length]
+        setEncouragement({ id, text })
+        speak(text)
       }
       if (result.unlocked.length > 0) {
         setQueue((q) => [...q, ...result.unlocked.map((id): ToastItem => ({ kind: 'achievement', id }))])
       }
     },
-    [apply, encouragementEnabled],
+    [apply, encouragementEnabled, speak],
   )
 
   const recordHighScore = useCallback(
@@ -115,8 +123,9 @@ export function AchievementsProvider({ children }: { children: React.ReactNode }
     setStats(fresh)
     setQueue([])
     setEncouragement(null)
+    stopVoice()
     clearStats()
-  }, [])
+  }, [stopVoice])
 
   const resetHighScores = useCallback(() => {
     const cur = statsRef.current

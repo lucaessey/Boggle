@@ -112,8 +112,8 @@ export function AchievementsScreen({ onBack, installControl }: { onBack: () => v
       <footer className="ach-install">{installControl}</footer>
       <label className="ach-encouragement">
         <span className="ach-text">
-          <span id="encouragement-label" className="ach-name">Encouragement popups</span>
-          <span id="encouragement-description" className="ach-desc">A quick cheer for each new word.</span>
+          <span id="encouragement-label" className="ach-name">Encouragement</span>
+          <span id="encouragement-description" className="ach-desc">Popups and a friendly voice for each new word.</span>
         </span>
         <input
           type="checkbox"

@@ -9,6 +9,7 @@
   "countdownSeconds": 3,
   "encouragement": {
     "durationMs": 1000,
+    "voice": { "lang": "en-US", "rate": 1.05, "pitch": 1.1, "volume": 0.8 },
     "phrases": ["Good job!", "Yeah!", "Keep going!", "Nice find!", "You got it!", "Well done!"]
   },
   "roundLengths": [60, 90, 120, 180, 240, 300],
