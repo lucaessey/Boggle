@@ -22,7 +22,7 @@ export function generateRoomCode(rand: () => number = Math.random): string {
  */
 export async function allocateRoomCode(
   exists: (code: string) => Promise<boolean>,
-  rand: () => number = Math.random,
+  rand: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32,
   maxAttempts = 50,
 ): Promise<string> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {

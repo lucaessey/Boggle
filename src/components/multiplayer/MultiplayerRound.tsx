@@ -95,7 +95,7 @@ export function MultiplayerRound({ code, uid, isHost, room, offset, onLeave }: M
     if (phase !== 'ended' || submitted.current) return
     submitted.current = true
     const words = game.found.map((f) => f.word.toLowerCase())
-    submitResults(code, words, game.score).catch(() => {})
+    submitResults(code, startAt, words, game.score).catch(() => {})
     ach.record({ type: 'round-ended', size, length: seconds, mode: 'timed', at: Date.now() })
     const t = setTimeout(() => setGraceElapsed(true), GRACE_MS)
     return () => clearTimeout(t)

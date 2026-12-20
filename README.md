@@ -85,3 +85,22 @@ means **"8 or more letters"** — every word of length 8+ scores 11 points.
 | 6           | 3      |
 | 7           | 5      |
 | 8 or more   | 11     |
+
+## Multiplayer permissions
+
+The Realtime Database is shared with Neon Pong. The complete proposed rules are in
+`firebase/database.rules.json`. Keep them in sync with Neon Pong's
+`firebase/proposed-neon-pong.rules.json`. Check for newer production changes
+before applying the shared rules. Coordinate the Boggle client and rules rollout,
+finish existing matches first and reload open tabs. Old rooms lack the new
+membership count and clients must include the round timestamp on submissions.
+
+Signed-in players with a code can check the lobby status, member count and their
+own seat. The roster and submitted words require membership. Joining and leaving
+change the member count in the same write. The host can close a room or start a
+fresh round after the timer expires. Only the submitting player can create a
+result, once per round. This does not prove that a device played an honest game.
+
+To test both games locally with Firebase CLI and Java installed, run
+`firebase emulators:exec --project demo-game-privacy --only database "npm run test:rules"`.
+The test uses a dedicated demo database on loopback port 9001 and clears its fixtures.

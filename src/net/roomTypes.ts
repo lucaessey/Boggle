@@ -22,12 +22,14 @@ export interface RoomPlayer {
 }
 
 export interface RoomResult {
-  words: string[]
+  round: number
+  words?: string[]
   score: number
   submittedAt: number
 }
 
 export interface RoomState {
+  memberCount?: number
   hostId: string
   createdAt: number
   status: RoomStatus

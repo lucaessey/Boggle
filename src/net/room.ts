@@ -6,7 +6,7 @@ import { safePlayerName, validateName } from '../core/leaderboard/profanity'
 import { containsProfanity } from '../core/profanity'
 import { type Fb, fb } from './firebase'
 import { allocateRoomCode } from './roomCode'
-import { joinability, type JoinResult, type RoomSettings, type RoomState } from './roomTypes'
+import { MAX_PLAYERS, type JoinResult, type RoomSettings, type RoomState } from './roomTypes'
 
 // Re-exported for callers that only need auth (e.g. multiplayer bootstrap).
 export { ensureAuth, currentUid } from './firebase'
@@ -14,9 +14,10 @@ export { ensureAuth, currentUid } from './firebase'
 /** onDisconnect wiring: mark disconnected; the host additionally closes the room. */
 async function setupDisconnect(fbi: Fb, code: string, isHost: boolean) {
   const { db, uid, rt } = fbi
-  await rt.onDisconnect(rt.ref(db, `rooms/${code}/players/${uid}/connected`)).set(false)
   if (isHost) {
     await rt.onDisconnect(rt.ref(db, `rooms/${code}`)).remove()
+  } else {
+    await rt.onDisconnect(rt.ref(db, `rooms/${code}/players/${uid}/connected`)).set(false)
   }
 }
 
@@ -28,11 +29,12 @@ export async function createRoom(name: string, settings: RoomSettings): Promise<
   const fbi = await fb()
   const { db, uid, rt } = fbi
   const code = await allocateRoomCode(async (c) => {
-    const snap = await rt.get(rt.ref(db, `rooms/${c}`))
+    const snap = await rt.get(rt.ref(db, `rooms/${c}/status`))
     return snap.exists()
   })
   await rt.set(rt.ref(db, `rooms/${code}`), {
     hostId: uid,
+    memberCount: 1,
     createdAt: rt.serverTimestamp(),
     status: 'lobby',
     settings,
@@ -49,15 +51,26 @@ export async function joinRoom(code: string, name: string): Promise<JoinResult> 
   name = check.name
   const fbi = await fb()
   const { db, uid, rt } = fbi
-  const snap = await rt.get(rt.ref(db, `rooms/${code}`))
-  const room = snap.val() as RoomState | null
-  const verdict = joinability(room, uid)
-  if (verdict !== 'ok') return verdict
-  await rt.set(rt.ref(db, `rooms/${code}/players/${uid}`), {
-    name,
-    joinedAt: rt.serverTimestamp(),
-    connected: true,
-  })
+  // Only lobby metadata and our own seat are visible before membership.
+  const room = rt.ref(db, `rooms/${code}`)
+  const [status, count, seat] = await Promise.all([
+    rt.get(rt.child(room, 'status')),
+    rt.get(rt.child(room, 'memberCount')),
+    rt.get(rt.child(room, `players/${uid}`)),
+  ])
+  if (!status.exists()) return 'not-found'
+  const player = { name, joinedAt: rt.serverTimestamp(), connected: true }
+  if (seat.exists()) {
+    await rt.set(rt.child(room, `players/${uid}`), player)
+  } else {
+    if (status.val() !== 'lobby') return 'started'
+    if (count.val() >= MAX_PLAYERS) return 'full'
+    // The server checks the capacity and the seat change in the same write.
+    await rt.update(room, {
+      [`players/${uid}`]: player,
+      memberCount: rt.increment(1),
+    })
+  }
   await setupDisconnect(fbi, code, false)
   return 'ok'
 }
@@ -77,7 +90,7 @@ export function subscribeRoom(code: string, cb: (room: RoomState | null) => void
           id, { ...player, name: safePlayerName(player.name) },
         ])),
       })
-    })
+    }, () => cb(null))
   })
   return () => {
     cancelled = true
@@ -116,16 +129,12 @@ export async function startRound(code: string, seed: string): Promise<void> {
   })
 }
 
-export async function setStatus(code: string, status: RoomState['status']): Promise<void> {
-  const { db, rt } = await fb()
-  await rt.set(rt.ref(db, `rooms/${code}/status`), status)
-}
-
 /** Each client writes its full word list and raw score at round end. */
-export async function submitResults(code: string, words: string[], score: number): Promise<void> {
+export async function submitResults(code: string, round: number, words: string[], score: number): Promise<void> {
   if (words.some(containsProfanity)) throw new Error('A submitted word is not allowed.')
   const { db, uid, rt } = await fb()
   await rt.set(rt.ref(db, `rooms/${code}/results/${uid}`), {
+    round,
     words,
     score,
     submittedAt: rt.serverTimestamp(),
@@ -135,5 +144,12 @@ export async function submitResults(code: string, words: string[], score: number
 /** Leave a room. The host removes the whole room; others remove themselves. */
 export async function leaveRoom(code: string, isHost: boolean): Promise<void> {
   const { db, uid, rt } = await fb()
-  await rt.remove(rt.ref(db, isHost ? `rooms/${code}` : `rooms/${code}/players/${uid}`))
+  const room = rt.ref(db, `rooms/${code}`)
+  if (isHost) {
+    await rt.remove(room)
+    await rt.onDisconnect(room).cancel()
+  } else {
+    await rt.update(room, { [`players/${uid}`]: null, memberCount: rt.increment(-1) })
+    await rt.onDisconnect(rt.child(room, `players/${uid}/connected`)).cancel()
+  }
 }

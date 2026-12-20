@@ -42,7 +42,10 @@ export function computeMultiplayerScores(
   const allowedResults = results.map((player) => ({
     ...player,
     name: safePlayerName(player.name),
-    words: player.words.filter((word) => !containsProfanity(word)),
+    // Firebase can return sparse lists as objects. Count each valid entry once.
+    words: [...new Set(Object.values(player.words)
+      .filter((word) => typeof word === 'string' && /^[a-z]{1,32}$/i.test(word) && !containsProfanity(word))
+      .map((word) => word.toLowerCase()))],
   }))
   // How many players found each word.
   const owners = new Map<string, number>()

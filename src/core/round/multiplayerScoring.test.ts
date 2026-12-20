@@ -11,6 +11,14 @@ function totalFor(scores: ReturnType<typeof computeMultiplayerScores>, uid: stri
 }
 
 describe('computeMultiplayerScores', () => {
+  it('normalizes sparse lists and counts each submitted word once', () => {
+    const words: string[] = []
+    words[7] = 'CAT'
+    words[9] = 'cat'
+    const scores = computeMultiplayerScores([p('a', words)], base)
+    expect(totalFor(scores, 'a')).toBe(20)
+  })
+
   it('drops offensive words and hides unsafe names from older clients', () => {
     const scores = computeMultiplayerScores([
       { uid: 'a', name: 'sh1t', words: ['cat', 'fuck', 'SHIT'] },

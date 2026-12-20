@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing'
+import { get, increment, onDisconnect, ref, remove, runTransaction, serverTimestamp, set, update } from 'firebase/database'
+
+// Only a throwaway local emulator. Never touch a configured app or a live database.
+const env = await initializeTestEnvironment({
+  projectId: 'demo-game-privacy',
+  database: { host: '127.0.0.1', port: 9001, rules: readFileSync('firebase/database.rules.json', 'utf8') },
+})
+const as = uid => env.authenticatedContext(uid).database()
+const host = as('host'), friend = as('friend'), visitor = as('visitor')
+const guest = env.unauthenticatedContext().database()
+const room = (db, path = '') => ref(db, 'rooms/ABCDE' + path)
+const pong = (db, path = '') => ref(db, 'neon-pong/challenges/ABCDEF' + path)
+const seat = name => ({ name, connected: true, joinedAt: serverTimestamp() })
+const join = (db, uid) => update(room(db), { ['players/' + uid]: seat(uid), memberCount: increment(1) })
+const start = seed => update(room(host), { seed, status: 'countdown', startAt: serverTimestamp(), results: null })
+const record = { hostId: 'host', createdAt: serverTimestamp(), memberCount: 1, status: 'lobby',
+  settings: { size: 4, seconds: 60, mode: 'normal' }, players: { host: seat('Host') } }
+try {
+  await env.clearDatabase()
+  await assertFails(set(room(guest), record))
+  await assertFails(set(room(host), { ...record, players: { ...record.players, friend: seat('Guest') } }))
+  await set(room(host), record)
+  await onDisconnect(room(host)).remove()
+  await assertFails(get(room(visitor)))
+  await assertFails(get(room(visitor, '/players/host')))
+  await assertFails(get(room(guest, '/status')))
+  assert.equal((await get(room(friend, '/status'))).val(), 'lobby')
+  assert.equal((await get(room(friend, '/memberCount'))).val(), 1)
+  assert.equal((await get(room(friend, '/players/friend'))).exists(), false)
+  await assertFails(join(visitor, 'friend'))
+  await assertFails(set(room(visitor, '/players/visitor'), seat('Visitor')))
+  await assertFails(set(room(host, '/memberCount'), 9))
+  await join(friend, 'friend')
+  assert.equal((await get(room(friend))).val().players.host.name, 'Host')
+  await assertFails(set(room(host, '/players/friend/name'), 'Edited'))
+  await assertFails(update(room(friend, '/settings'), { size: 6 }))
+  await update(room(host, '/settings'), { size: 5 })
+  await onDisconnect(room(friend, '/players/friend/connected')).set(false)
+  await set(room(friend, '/players/friend/connected'), false)
+  await set(room(friend, '/players/friend'), seat('Friend'))
+  await update(room(friend), { 'players/friend': null, memberCount: increment(-1) })
+  await onDisconnect(room(friend, '/players/friend/connected')).cancel()
+  await assertFails(get(room(friend)))
+  await join(friend, 'friend')
+  for (let i = 0; i < 8; i++) await join(as('p' + i), 'p' + i)
+  await assertFails(join(visitor, 'visitor'))
+  console.log('PASS membership, capacity, privacy, rejoining, settings and leaving')
+  await start('one')
+  await assertFails(start('two'))
+  await assertFails(update(room(host, '/settings'), { seconds: 180 }))
+  await update(room(friend), { 'players/friend': null, memberCount: increment(-1) })
+  await assertFails(join(friend, 'friend'))
+  const player = as('p0')
+  const round = Date.now() - 70000
+  await env.withSecurityRulesDisabled(ctx => set(room(ctx.database(), '/startAt'), round))
+  const result = { words: ['cat'], score: 1, submittedAt: serverTimestamp(), round }
+  await assertFails(set(room(host, '/results/p0'), result))
+  await assertFails(set(room(visitor, '/results/visitor'), result))
+  await assertFails(set(room(player, '/results/p0'), { ...result, round: 1 }))
+  await set(room(player, '/results/p0'), result)
+  await set(room(host, '/results/host'), { ...result, words: [], score: 0 })
+  await assertFails(get(room(visitor, '/results')))
+  await assertFails(set(room(host, '/results/p0/score'), 9))
+  await assertFails(set(room(player, '/results/p0'), result))
+  await assertFails(remove(room(host, '/results')))
+  await assertFails(remove(room(player, '/results/p0')))
+  await start('two')
+  assert.equal((await get(room(host, '/results'))).exists(), false)
+  await assertFails(remove(room(player)))
+  await remove(room(host))
+  await onDisconnect(room(host)).cancel()
+  console.log('PASS locked rounds, result ownership, write-once scores, rematch and close')
+  const board = ref(host, 'leaderboards/4x60/host')
+  await update(board, { name: 'Host', score: 22, words: 10, updatedAt: serverTimestamp() })
+  await update(board, { score: 25, updatedAt: serverTimestamp() })
+  await assertFails(set(ref(visitor, 'leaderboards/4x60/host/score'), 50))
+  assert.equal((await get(ref(guest, 'leaderboards/4x60'))).val().host.score, 25)
+  console.log('PASS existing opt-in leaderboards')
+  const challenge = { createdAt: serverTimestamp(), createdBy: 'host', creatorName: 'Alex', seed: 10, difficulty: 'easy' }
+  const score = { name: 'Ace', playerScore: 11, cpuScore: 1, timeMs: 12000, longestRally: 9, playedAt: serverTimestamp() }
+  await assertFails(set(pong(friend), challenge))
+  await assertFails(set(pong(host), { ...challenge, results: { friend: score } }))
+  await runTransaction(pong(host), current => current === null ? challenge : undefined)
+  await assertFails(get(pong(guest)))
+  assert.equal((await get(pong(friend))).val().seed, 10)
+  await assertFails(set(pong(host, '/results/friend'), score))
+  const own = pong(friend, '/results/friend')
+  for (const invalid of [{ playerScore: 1 }, { cpuScore: 11 }, { timeMs: -1 }, { longestRally: 1.5 }, { playedAt: 1 }, { extra: true }]) {
+    await assertFails(set(own, { ...score, ...invalid }))
+  }
+  await runTransaction(own, current => current === null ? score : undefined)
+  await set(pong(host, '/results/host'), { ...score, playerScore: 2, cpuScore: 11 })
+  await assertFails(set(own, { ...score, cpuScore: 0 }))
+  await assertFails(set(pong(host, '/results/friend/name'), 'Edited'))
+  await assertFails(remove(own))
+  await assertFails(remove(pong(host)))
+  await assertFails(set(pong(host), challenge))
+  assert.equal((await get(own)).val().cpuScore, 1)
+  console.log('PASS Neon Pong challenge creation, sharing, score validation and immutable results')
+} finally {
+  await env.cleanup()
+}

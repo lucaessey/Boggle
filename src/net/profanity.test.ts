@@ -9,6 +9,8 @@ beforeEach(() => vi.resetAllMocks())
 function firebaseStub() {
   const rt = {
     ref: (_db: unknown, path: string) => path,
+    child: (room: string, path: string) => room + '/' + path,
+    increment: (delta: number) => delta,
     get: vi.fn().mockResolvedValue({ exists: () => false, val: () => null }),
     set: vi.fn().mockResolvedValue(undefined),
     update: vi.fn().mockResolvedValue(undefined),
@@ -28,7 +30,7 @@ describe('profanity checks at the network boundary', () => {
     await expect(createRoom('sh1t', { size: 4, seconds: 60 })).rejects.toThrow('different name')
     await expect(joinRoom('ABCDE', 'f.u.c.k')).rejects.toThrow('different name')
     await expect(submitLeaderboardScore(4, 60, 'b!tch', { score: 10, words: 3 })).rejects.toThrow('different name')
-    await expect(submitResults('ABCDE', ['cat', 'SHIT'], 20)).rejects.toThrow('not allowed')
+    await expect(submitResults('ABCDE', 1234, ['cat', 'SHIT'], 20)).rejects.toThrow('not allowed')
     expect(mockFb).not.toHaveBeenCalled()
   })
 
@@ -42,12 +44,16 @@ describe('profanity checks at the network boundary', () => {
 
   it('still permits valid joins, leaderboard submissions, and round results', async () => {
     const rt = firebaseStub()
-    rt.get.mockResolvedValueOnce({ val: () => ({ status: 'lobby', players: {} }) })
+    rt.get.mockResolvedValueOnce({ exists: () => true, val: () => 'lobby' })
+      .mockResolvedValueOnce({ val: () => 1 })
     await expect(joinRoom('ABCDE', '  Ace  ')).resolves.toBe('ok')
-    expect(rt.set).toHaveBeenCalledWith('rooms/ABCDE/players/me', expect.objectContaining({ name: 'Ace' }))
+    expect(rt.update).toHaveBeenCalledWith('rooms/ABCDE', {
+      'players/me': expect.objectContaining({ name: 'Ace' }), memberCount: 1,
+    })
+    expect(rt.get).not.toHaveBeenCalledWith('rooms/ABCDE')
     await expect(submitLeaderboardScore(4, 60, '  Ace  ', { score: 5, words: 2 })).resolves.toBe('written')
     expect(rt.update).toHaveBeenCalledWith('leaderboards/4x60/me', expect.objectContaining({ name: 'Ace' }))
-    await submitResults('ABCDE', ['cat', 'grape'], 5)
+    await submitResults('ABCDE', 1234, ['cat', 'grape'], 5)
     expect(rt.set).toHaveBeenCalledWith('rooms/ABCDE/results/me', expect.objectContaining({ words: ['cat', 'grape'] }))
   })
 
